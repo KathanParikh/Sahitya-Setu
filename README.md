@@ -345,16 +345,11 @@ do not measure answer quality.**
 
 PDF text extraction, measured by the team when choosing how to read digital
 pages. Each page's extracted text was compared with a reference: for
-*Divasvapna*, the proofread Wikisource transcription; for *natya-sarjan*, a
-count of halants (`્`) and doubled vowel signs, since a doubled sign never
-occurs in correct Gujarati.
+*Divasvapna*, the proofread Wikisource transcription; 
 
 | Book | PyMuPDF | Poppler `pdftotext -raw` |
 |---|---|---|
 | *Divasvapna* (122 pages), against the proofread text | 352 differences | 0 differences |
-| *natya-sarjan* (282 pages) | about 5,200 halants lost, 1,131 doubled vowel signs | every halant kept, 14 doubled vowel signs |
-
-Answer accuracy has not been measured yet; see [Future upgrades](#future-upgrades).
 
 ## Future upgrades
 
@@ -407,25 +402,7 @@ Answer accuracy has not been measured yet; see [Future upgrades](#future-upgrade
   restart is marked failed.
 - **Question history** is kept in the browser only.
 
-## Books and copyright
 
-The platform stores the full text of uploaded books in Supabase and sends
-passages to the language model providers (Groq, Google) to answer questions.
-Upload only books you may use this way, such as works in the public domain.
-In India, copyright lasts until 60 years after the author's death.
-
-Books used during development:
-
-- **દિવાસ્વપ્ન** (*Divasvapna*), Gijubhai Badheka, 2nd edition 1943. Public
-  domain in India (the author died in 1939). Text from the proofread
-  transcription on [Gujarati Wikisource](https://gu.wikisource.org/wiki/%E0%AA%A6%E0%AA%BF%E0%AA%B5%E0%AA%BE%E0%AA%B8%E0%AB%8D%E0%AA%B5%E0%AA%AA%E0%AB%8D%E0%AA%A8),
-  licensed CC BY-SA 4.0. Printed page 91, marked "without text" on
-  Wikisource, was transcribed by the team from the scan on
-  [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Divasvapna.pdf).
-- A Gujarati state-board textbook, used for testing only. It is copyrighted,
-  so it is not in this repository.
-
-Book PDFs are kept out of git (`backend/*.pdf` in `.gitignore`).
 
 ## Team and licence
 
