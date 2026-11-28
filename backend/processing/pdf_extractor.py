@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import logging
 import re
+import shutil
+import subprocess
 import unicodedata
 from dataclasses import dataclass, asdict
 from pathlib import Path
@@ -152,6 +154,44 @@ def ocr_page(pdf_path: Path, page_number: int) -> str:
 
 
 # ------------------------------------------------------------ extraction ----
+def _poppler_text(pdf_path: Path, page_count: int) -> Optional[List[str]]:
+    """Every page's text layer read by Poppler's pdftotext, or None.
+
+    PyMuPDF misreads some Gujarati letter clusters. On natya-sarjan.pdf it
+    dropped about 5,200 halants ("યોગય" for "યોગ્ય") and doubled 1,131 vowel
+    signs ("કેન્દ્રવર્તીી"); on Divasvapna it gave "વર્ગનાના" for "વર્ગના".
+    pdftotext -raw read Divasvapna with no difference from the proofread
+    source text, and natya-sarjan with every halant, no word split apart and
+    14 doubled signs. The default and -layout modes split words by glyph
+    position ("દરે ક", "રજૂ આત") 1,368 times in natya-sarjan; -raw keeps the
+    order text is stored in, which is right for single-column books and
+    keeps each heading on its own line.
+    Poppler is installed anyway, because pdf2image needs it for OCR.
+    """
+    exe = (str(Path(config.POPPLER_PATH) / "pdftotext") if config.POPPLER_PATH
+           else shutil.which("pdftotext"))
+    if not exe:
+        logger.warning("pdftotext not found; reading the text layer with PyMuPDF, "
+                       "which can misread Gujarati letters.")
+        return None
+    try:
+        result = subprocess.run([exe, "-enc", "UTF-8", "-raw", str(pdf_path), "-"],
+                                capture_output=True, text=True, timeout=300, check=True)
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.warning("pdftotext failed (%s); reading the text layer with PyMuPDF.", exc)
+        return None
+    # pdftotext ends every page with a form feed, so the piece after the last
+    # one is empty and is not a page.
+    pages = result.stdout.split("\f")
+    if pages and pages[-1] == "":
+        pages.pop()
+    if len(pages) != page_count:
+        logger.warning("pdftotext returned %d pages for %d; reading the text layer "
+                       "with PyMuPDF.", len(pages), page_count)
+        return None
+    return pages
+
+
 def _pymupdf():
     """Import PyMuPDF under whichever name this version exposes.
 
@@ -183,8 +223,9 @@ def extract_pages(pdf_path: str | Path, use_ocr: bool = True) -> List[Page]:
     pages: List[Page] = []
     doc = fitz.open(str(pdf_path))
     try:
+        poppler = _poppler_text(pdf_path, doc.page_count)
         for index in range(doc.page_count):
-            raw = doc.load_page(index).get_text("text")
+            raw = poppler[index] if poppler else doc.load_page(index).get_text("text")
             text = clean_text(raw)
             source = "digital"
 

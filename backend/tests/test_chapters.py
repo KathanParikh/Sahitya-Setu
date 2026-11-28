@@ -69,3 +69,48 @@ class AnthologyChapters(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+PROSE = ("છમાસિક પરીક્ષા ગયા પછી એક દિવસ શાળાના શિક્ષકભાઈઓની સાથે હું બેઠો હતો. "
+         "મેં વાંચ્યું વિચાર્યું તો ઘણું હતું પરંતુ મને અનુભવ ન હતો.")
+
+
+def prose_page(n, *lines):
+    return Page(n, "\n".join(lines + (PROSE,)), "digital")
+
+
+class OrdinalHeadings(unittest.TestCase):
+    """Divasvapna opens its parts with "પ્રથમ ખંડ" and the title on the next line."""
+
+    def test_ordinal_part_headings_with_title_on_the_next_line(self):
+        # Each part runs several pages: a "chapter" every page or two would be
+        # rejected as heading noise, as it should be.
+        openers = {2: ("પ્રથમ ખંડ", "પ્રયોગની શરૂઆત", ": ૧ :"),
+                   6: ("દ્વિતીય ખંડ", "પ્રયોગની પ્રગતિ", ": ૧ :"),
+                   10: ("તૃતીય ખંડ", "છ માસને અંતે"),
+                   14: ("ચતુર્થ ખંડ", "છેલ્લો મેળાવડો", ": ૧ :")}
+        pages = [prose_page(1, "નિવેદન")] + [prose_page(n, *openers.get(n, (": ૨ :",)))
+                                             for n in range(2, 18)]
+        chapters = detect_chapters(pages)
+        self.assertEqual([(c.title, c.start_page, c.end_page) for c in chapters], [
+            ("પ્રથમ ખંડ: પ્રયોગની શરૂઆત", 2, 5),
+            ("દ્વિતીય ખંડ: પ્રયોગની પ્રગતિ", 6, 9),
+            ("તૃતીય ખંડ: છ માસને અંતે", 10, 13),
+            ("ચતુર્થ ખંડ: છેલ્લો મેળાવડો", 14, 17),
+        ])
+
+    def test_everyday_ordinals_and_a_title_on_the_same_line(self):
+        pages = ([prose_page(1, "પહેલો ભાગ : ગામ")] + [prose_page(n) for n in range(2, 5)]
+                 + [prose_page(5, "બીજો ભાગ : શહેર")] + [prose_page(n) for n in range(6, 9)])
+        self.assertEqual([c.title for c in detect_chapters(pages)],
+                         ["પહેલો ભાગ: ગામ", "બીજો ભાગ: શહેર"])
+
+    def test_a_sentence_that_mentions_a_part_is_not_a_heading(self):
+        pages = [prose_page(1, "પ્રથમ ખંડમાં આપણે જોયું તેમ શિક્ષક પ્રયોગ શરૂ કરે છે."),
+                 prose_page(2, "બીજા ભાગમાં વાર્તા આગળ વધે છે.")]
+        self.assertEqual(detect_chapters(pages), [])
+
+    def test_section_markers_inside_a_part_are_not_chapters(self):
+        pages = [prose_page(1, "પ્રથમ ખંડ", "પ્રયોગની શરૂઆત", ": ૧ :"),
+                 prose_page(2, ": ૨ :"), prose_page(3, ": ૩ :")]
+        self.assertEqual([(c.start_page, c.end_page) for c in detect_chapters(pages)], [(1, 3)])

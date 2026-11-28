@@ -110,6 +110,29 @@ _CHAPTER_PATTERN = re.compile(
     r"(?:([0-9૦-૯]{1,3})|(" + _GUJARATI_NUMBER_WORDS + r")|([IVXLC]{1,6}\b))"
     r"\s*[-–—:.]?\s*(.{0,60})$"
 )
+# The ordinal before the word: "પ્રથમ ખંડ", "બીજો ભાગ", "ત્રીજું પ્રકરણ".
+# Divasvapna opens each of its four parts this way, with the title on the
+# next line ("પ્રથમ ખંડ" / "પ્રયોગની શરૂઆત"), and _CHAPTER_PATTERN, which
+# wants the number after the word, found no chapters in it. Sanskrit forms
+# (પ્રથમ, દ્વિતીય) and everyday ones in each gender (પહેલો/પહેલું/પહેલી).
+_ORDINALS = {
+    1: "પ્રથમ પહેલો પહેલું પહેલી",
+    2: "દ્વિતીય બીજો બીજું બીજી",
+    3: "તૃતીય ત્રીજો ત્રીજું ત્રીજી",
+    4: "ચતુર્થ ચોથો ચોથું ચોથી",
+    5: "પંચમ પાંચમો પાંચમું પાંચમી",
+    6: "ષષ્ઠ છઠ્ઠો છઠ્ઠું છઠ્ઠી",
+    7: "સપ્તમ સાતમો સાતમું સાતમી",
+    8: "અષ્ટમ આઠમો આઠમું આઠમી",
+    9: "નવમ નવમો નવમું નવમી",
+    10: "દશમ દસમો દસમું દસમી",
+}
+_ORDINAL_NUMBER = {word: n for n, words in _ORDINALS.items() for word in words.split()}
+# The whole line must be the heading, so "પ્રથમ ખંડમાં જોયું તેમ" never matches.
+_ORDINAL_HEADING = re.compile(
+    r"^\s*(" + "|".join(_ORDINAL_NUMBER) + r")\s+(ખંડ|ભાગ|પ્રકરણ|અધ્યાય|પરિચ્છેદ)"
+    r"\s*(?:[-–—:.]\s*(\S.{0,58}))?\s*$"
+)
 # A numbered heading: "૩. વિદાય", "3) Departure", "5 નાટકના પ્રકારો".
 # The optional second number distinguishes a chapter ("4. શીર્ષક") from a
 # section inside one ("4.6 શીર્ષક"), which must not become a chapter of its own.
@@ -214,6 +237,17 @@ def _page_candidates(page: Page, headers: set) -> List[tuple]:
     found: List[tuple] = []
     for i, line in enumerate(lines):
         if line in headers:
+            continue
+        m = _ORDINAL_HEADING.match(line)
+        if m:
+            # "પ્રથમ ખંડ: શીર્ષક" on one line, or the title on the next line.
+            heading = f"{m.group(1)} {m.group(2)}"
+            title = m.group(3)
+            if not title and i + 1 < len(lines) and lines[i + 1] not in headers \
+                    and _plausible_title(lines[i + 1]):
+                title = lines[i + 1]
+            found.append((1, _ORDINAL_NUMBER[m.group(1)],
+                          f"{heading}: {title}" if title else heading))
             continue
         parsed = _parse_heading(line)
         if parsed:
